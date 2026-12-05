@@ -80,6 +80,30 @@ def chat_response(
             except Exception:
                 response_text = f"I am here to help you. (Gemini error: {e})"
 
+    elif backend == "nvidia":
+        settings = Settings()
+        resolved_key = api_key or settings.nvidia_api_key
+        try:
+            import openai
+
+            client = openai.OpenAI(
+                base_url=settings.nvidia_base_url,
+                api_key=resolved_key if resolved_key else None,
+            )
+            resp = client.chat.completions.create(
+                model=settings.nvidia_chat_model,
+                messages=[
+                    {
+                        "role": "system",
+                        "content": "You are a helpful assistive AI companion for a blind person.",
+                    },
+                    {"role": "user", "content": prompt_text},
+                ],
+            )
+            response_text = resp.choices[0].message.content
+        except Exception as e:
+            response_text = f"I am here to help you. (NVIDIA error: {e})"
+
     elif backend == "openai":
         resolved_key = api_key or os.getenv("OPENAI_API_KEY", "")
         try:

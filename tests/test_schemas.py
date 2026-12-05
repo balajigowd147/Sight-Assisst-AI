@@ -10,17 +10,26 @@ def test_settings_backend_auto_detection(monkeypatch):
     assert settings.backend == "openai"
 
     monkeypatch.delenv("SIGHT_ASSIST_BACKEND", raising=False)
+    monkeypatch.setenv("NVIDIA_API_KEY", "fake-nvidia-key")
     monkeypatch.setenv("GEMINI_API_KEY", "fake-gemini-key")
     monkeypatch.delenv("OPENAI_API_KEY", raising=False)
+    settings = Settings()
+    assert settings.backend == "nvidia"
+
+    monkeypatch.delenv("NVIDIA_API_KEY", raising=False)
+    monkeypatch.setenv("OPENAI_API_KEY", "fake-openai-key")
+    monkeypatch.setenv("GEMINI_API_KEY", "fake-gemini-key")
+    settings = Settings()
+    assert settings.backend == "openai"
+
+    monkeypatch.delenv("NVIDIA_API_KEY", raising=False)
+    monkeypatch.delenv("OPENAI_API_KEY", raising=False)
+    monkeypatch.setenv("GEMINI_API_KEY", "fake-gemini-key")
     settings = Settings()
     assert settings.backend == "gemini"
 
     monkeypatch.delenv("GEMINI_API_KEY", raising=False)
-    monkeypatch.setenv("OPENAI_API_KEY", "fake-openai-key")
-    settings = Settings()
-    assert settings.backend == "openai"
-
-    monkeypatch.delenv("GEMINI_API_KEY", raising=False)
+    monkeypatch.delenv("NVIDIA_API_KEY", raising=False)
     monkeypatch.delenv("OPENAI_API_KEY", raising=False)
     settings = Settings()
     assert settings.backend == "local"

@@ -22,7 +22,7 @@ def parse_args(argv=None):
     )
     parser.add_argument(
         "--backend",
-        choices=["auto", "gemini", "openai", "local"],
+        choices=["auto", "gemini", "nvidia", "openai", "local"],
         default="auto",
         help="Inference backend",
     )

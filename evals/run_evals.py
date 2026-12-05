@@ -16,7 +16,7 @@ from schemas import NavigationResponse
 def _make_synthetic_image(brightness: int, blur_variance: float) -> np.ndarray:
     """Create a synthetic grayscale-equivalent BGR image with controlled brightness and sharpness."""
     img = np.full((120, 120, 3), brightness, dtype=np.uint8)
-    if blur_variance > 25.0:
+    if brightness >= 20 and blur_variance > 25.0:
         # Add high-frequency checkerboard pattern to raise Laplacian variance
         img[::2, ::2] = min(255, brightness + 80)
         img[1::2, 1::2] = max(0, brightness - 80)

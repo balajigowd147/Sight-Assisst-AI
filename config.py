@@ -4,7 +4,6 @@ from typing import Literal
 
 try:
     from dotenv import load_dotenv
-
     load_dotenv()
 except ImportError:
     pass
@@ -12,12 +11,32 @@ except ImportError:
 
 @dataclass
 class Settings:
-    backend: Literal["gemini", "openai", "local"] = field(
+    backend: Literal["nvidia", "openai", "gemini", "local"] = field(
         default_factory=lambda: os.getenv(
             "SIGHT_ASSIST_BACKEND",
-            "gemini"
-            if os.getenv("GEMINI_API_KEY")
-            else ("openai" if os.getenv("OPENAI_API_KEY") else "local"),
+            "nvidia"
+            if os.getenv("NVIDIA_API_KEY")
+            else (
+                "openai"
+                if os.getenv("OPENAI_API_KEY")
+                else ("gemini" if os.getenv("GEMINI_API_KEY") else "local")
+            ),
+        )
+    )
+    nvidia_api_key: str | None = field(default_factory=lambda: os.getenv("NVIDIA_API_KEY"))
+    nvidia_base_url: str = field(
+        default_factory=lambda: os.getenv(
+            "NVIDIA_BASE_URL", "https://integrate.api.nvidia.com/v1"
+        )
+    )
+    nvidia_vision_model: str = field(
+        default_factory=lambda: os.getenv(
+            "NVIDIA_VISION_MODEL", "meta/llama-3.2-11b-vision-instruct"
+        )
+    )
+    nvidia_chat_model: str = field(
+        default_factory=lambda: os.getenv(
+            "NVIDIA_CHAT_MODEL", "nvidia/nemotron-3.5-lightning-30b-a3b"
         )
     )
     gemini_api_key: str = field(default_factory=lambda: os.getenv("GEMINI_API_KEY", ""))

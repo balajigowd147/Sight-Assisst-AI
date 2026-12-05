@@ -89,6 +89,35 @@ def test_chat_response_openai_mock(monkeypatch):
     assert mem.history[0] == ("How's the weather outside?", "It is sunny and 22 degrees.")
 
 
+def test_chat_response_nvidia_mock(monkeypatch):
+    mock_message = MagicMock()
+    mock_message.content = "There is a crosswalk 10 meters ahead."
+    mock_choice = MagicMock()
+    mock_choice.message = mock_message
+    mock_response = MagicMock()
+    mock_response.choices = [mock_choice]
+
+    class MockCompletions:
+        def create(self, **kwargs):
+            assert kwargs["model"] == "nvidia/nemotron-3.5-lightning-30b-a3b"
+            return mock_response
+
+    class MockChat:
+        completions = MockCompletions()
+
+    class MockOpenAIClient:
+        def __init__(self, base_url=None, api_key=None):
+            assert base_url == "https://integrate.api.nvidia.com/v1"
+            self.chat = MockChat()
+
+    monkeypatch.setitem(sys.modules, "openai", MagicMock(OpenAI=MockOpenAIClient))
+
+    mem = SessionMemory()
+    reply = chat_response("Where is the crosswalk?", memory=mem, backend="nvidia", api_key="test-nv")
+    assert reply == "There is a crosswalk 10 meters ahead."
+    assert len(mem.history) == 1
+
+
 def test_chat_response_local_mock(monkeypatch):
     mock_pipe = MagicMock()
     mock_pipe.return_value = [{"generated_text": "I am your local assistant."}]

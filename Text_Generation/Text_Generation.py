@@ -88,6 +88,46 @@ def analyze_scene(
                     }
                 )
 
+    elif backend == "nvidia":
+        settings = Settings()
+        resolved_key = api_key or settings.nvidia_api_key
+        try:
+            import openai
+
+            client = openai.OpenAI(
+                base_url=settings.nvidia_base_url,
+                api_key=resolved_key if resolved_key else None,
+            )
+            buffered = io.BytesIO()
+            pil_image.save(buffered, format="JPEG")
+            base64_image = base64.b64encode(buffered.getvalue()).decode("utf-8")
+
+            response = client.chat.completions.create(
+                model=settings.nvidia_vision_model,
+                messages=[
+                    {
+                        "role": "user",
+                        "content": [
+                            {"type": "text", "text": prompt_text},
+                            {
+                                "type": "image_url",
+                                "image_url": {"url": f"data:image/jpeg;base64,{base64_image}"},
+                            },
+                        ],
+                    }
+                ],
+            )
+            raw_text = response.choices[0].message.content
+        except Exception as e:
+            raw_text = json.dumps(
+                {
+                    "hazard_level": "caution",
+                    "guidance": f"NVIDIA backend error: {e!s}",
+                    "obstacles": [],
+                    "confidence": "low",
+                }
+            )
+
     elif backend == "openai":
         resolved_key = api_key or os.getenv("OPENAI_API_KEY", "")
         try:

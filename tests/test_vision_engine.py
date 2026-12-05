@@ -63,6 +63,40 @@ def test_analyze_scene_openai_backend(monkeypatch):
     assert resp.confidence == "medium"
 
 
+def test_analyze_scene_nvidia_mock(monkeypatch):
+    mock_message = MagicMock()
+    mock_message.content = (
+        '{"hazard_level": "danger", "guidance": "Stairs directly ahead.", '
+        '"obstacles": ["stairs"], "confidence": "high"}'
+    )
+    mock_choice = MagicMock()
+    mock_choice.message = mock_message
+    mock_response = MagicMock()
+    mock_response.choices = [mock_choice]
+
+    class MockCompletions:
+        def create(self, **kwargs):
+            assert kwargs["model"] == "meta/llama-3.2-11b-vision-instruct"
+            return mock_response
+
+    class MockChat:
+        completions = MockCompletions()
+
+    class MockOpenAIClient:
+        def __init__(self, base_url=None, api_key=None):
+            assert base_url == "https://integrate.api.nvidia.com/v1"
+            self.chat = MockChat()
+
+    monkeypatch.setitem(sys.modules, "openai", MagicMock(OpenAI=MockOpenAIClient))
+
+    img = Image.new("RGB", (50, 50), color="blue")
+    resp = analyze_scene(img, backend="nvidia", api_key="test-nv-key")
+    assert resp.hazard_level == "danger"
+    assert resp.guidance == "Stairs directly ahead."
+    assert resp.obstacles == ["stairs"]
+    assert resp.confidence == "high"
+
+
 def test_image_description_formatting(monkeypatch):
     mock_nav = NavigationResponse(hazard_level="danger", guidance="Obstacle in center.")
 
