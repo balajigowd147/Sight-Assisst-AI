@@ -1,6 +1,6 @@
-import pytest
 from config import Settings
 from schemas import NavigationResponse
+
 
 def test_settings_backend_auto_detection(monkeypatch):
     monkeypatch.setenv("SIGHT_ASSIST_BACKEND", "openai")
@@ -25,6 +25,7 @@ def test_settings_backend_auto_detection(monkeypatch):
     settings = Settings()
     assert settings.backend == "local"
 
+
 def test_navigation_response_from_json_valid():
     valid_json = '{"hazard_level": "danger", "guidance": "Obstacle directly ahead", "obstacles": ["chair"], "confidence": "high"}'
     resp = NavigationResponse.from_json(valid_json)
@@ -32,6 +33,7 @@ def test_navigation_response_from_json_valid():
     assert resp.guidance == "Obstacle directly ahead"
     assert resp.obstacles == ["chair"]
     assert resp.confidence == "high"
+
 
 def test_navigation_response_from_json_markdown_wrapped():
     wrapped_json = '```json\n{"hazard_level": "safe", "guidance": "Path clear", "obstacles": [], "confidence": "high"}\n```'
@@ -41,6 +43,7 @@ def test_navigation_response_from_json_markdown_wrapped():
     assert resp.obstacles == []
     assert resp.confidence == "high"
 
+
 def test_navigation_response_from_json_malformed():
     malformed = "This is not json at all."
     resp = NavigationResponse.from_json(malformed)
@@ -48,6 +51,7 @@ def test_navigation_response_from_json_malformed():
     assert resp.guidance == malformed
     assert resp.obstacles == []
     assert resp.confidence == "low"
+
 
 def test_format_for_speech():
     resp_danger = NavigationResponse(hazard_level="danger", guidance="Step back immediately")

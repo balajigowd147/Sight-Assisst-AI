@@ -1,15 +1,16 @@
 import json
 import sys
 from pathlib import Path
+
 import numpy as np
 
 ROOT = Path(__file__).resolve().parent.parent
 if str(ROOT) not in sys.path:
     sys.path.insert(0, str(ROOT))
 
-from image_loader import assess_frame_quality  # noqa: E402
-from schemas import NavigationResponse  # noqa: E402
-from intent_detection import get_intent  # noqa: E402
+from image_loader import assess_frame_quality
+from intent_detection import get_intent
+from schemas import NavigationResponse
 
 
 def _make_synthetic_image(brightness: int, blur_variance: float) -> np.ndarray:
@@ -24,7 +25,7 @@ def _make_synthetic_image(brightness: int, blur_variance: float) -> np.ndarray:
 
 def run_evals() -> int:
     scenes_path = Path(__file__).resolve().parent / "sample_scenes.json"
-    with open(scenes_path, "r", encoding="utf-8") as f:
+    with open(scenes_path, encoding="utf-8") as f:
         cases = json.load(f)
 
     passed = 0

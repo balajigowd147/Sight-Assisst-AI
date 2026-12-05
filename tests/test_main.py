@@ -1,9 +1,10 @@
-from unittest.mock import patch, MagicMock
+from unittest.mock import patch
+
 import numpy as np
 
-from main import parse_args, handle_user_turn
-from schemas import NavigationResponse
 from chat_model import SessionMemory
+from main import handle_user_turn, parse_args
+from schemas import NavigationResponse
 
 
 def test_parse_args_defaults():
@@ -16,7 +17,9 @@ def test_parse_args_defaults():
 
 
 def test_parse_args_custom():
-    args = parse_args(["--image", "test.jpg", "--prompt", "What is ahead?", "--backend", "gemini", "--no-tts"])
+    args = parse_args(
+        ["--image", "test.jpg", "--prompt", "What is ahead?", "--backend", "gemini", "--no-tts"]
+    )
     assert args.image == "test.jpg"
     assert args.prompt == "What is ahead?"
     assert args.backend == "gemini"
@@ -56,7 +59,9 @@ def test_handle_user_turn_vision(mock_intent, mock_quality, mock_analyze, mock_s
 
     assert intent == "vision"
     assert reply == "Stop. Stairs ahead."
-    mock_analyze.assert_called_once_with(img, user_question="What is in front of me?", backend="local")
+    mock_analyze.assert_called_once_with(
+        img, user_question="What is in front of me?", backend="local"
+    )
     assert memory.last_scene_summary == "Stairs ahead."
     assert len(memory.history) == 1
     mock_speak.assert_called_once_with("Stop. Stairs ahead.", enabled=False, tts_mode="none")
@@ -77,4 +82,6 @@ def test_handle_user_turn_chat(mock_intent, mock_chat, mock_speak):
     assert intent == "chat"
     assert reply == "I am doing well, thank you!"
     mock_chat.assert_called_once_with("How are you?", memory=memory, backend="local")
-    mock_speak.assert_called_once_with("I am doing well, thank you!", enabled=False, tts_mode="none")
+    mock_speak.assert_called_once_with(
+        "I am doing well, thank you!", enabled=False, tts_mode="none"
+    )

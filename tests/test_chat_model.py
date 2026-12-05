@@ -1,16 +1,18 @@
 import sys
-import pytest
 from unittest.mock import MagicMock, patch
+
 from chat_model import SessionMemory, chat_response
+
 
 def test_session_memory_bounds():
     mem = SessionMemory()
     for i in range(10):
         mem.add_turn(f"user {i}", f"assistant {i}")
-    
+
     assert len(mem.history) == 5
     assert mem.history[0] == ("user 5", "assistant 5")
     assert mem.history[-1] == ("user 9", "assistant 9")
+
 
 def test_chat_response_empty_input():
     mem = SessionMemory()
@@ -20,6 +22,7 @@ def test_chat_response_empty_input():
     resp_spaces = "   "
     resp2 = chat_response(resp_spaces, memory=mem)
     assert "I'm here" in resp2
+
 
 def test_scene_context_injection_in_prompt(monkeypatch):
     captured_contents = []
@@ -37,13 +40,15 @@ def test_scene_context_injection_in_prompt(monkeypatch):
             self.models = MockModels()
 
     mock_genai = MagicMock(Client=MockClient)
-    monkeypatch.setitem(sys.modules, 'google', MagicMock(genai=mock_genai))
+    monkeypatch.setitem(sys.modules, "google", MagicMock(genai=mock_genai))
 
     mem = SessionMemory()
     mem.update_scene("Crosswalk ahead with red bus.")
     mem.add_turn("Is the bus stopping?", "Yes, it is.")
 
-    reply = chat_response("what number was on that bus?", memory=mem, backend="gemini", api_key="test-key")
+    reply = chat_response(
+        "what number was on that bus?", memory=mem, backend="gemini", api_key="test-key"
+    )
     assert reply == "Yes, number 42."
     assert len(captured_contents) == 1
     prompt = captured_contents[0]
@@ -52,6 +57,7 @@ def test_scene_context_injection_in_prompt(monkeypatch):
     assert "User: Is the bus stopping?" in prompt
     assert "Assistant: Yes, it is." in prompt
     assert "User: what number was on that bus?" in prompt
+
 
 def test_chat_response_openai_mock(monkeypatch):
     mock_message = MagicMock()
@@ -72,17 +78,20 @@ def test_chat_response_openai_mock(monkeypatch):
         def __init__(self, api_key=None):
             self.chat = MockChat()
 
-    monkeypatch.setitem(sys.modules, 'openai', MagicMock(OpenAI=MockOpenAIClient))
+    monkeypatch.setitem(sys.modules, "openai", MagicMock(OpenAI=MockOpenAIClient))
 
     mem = SessionMemory()
-    reply = chat_response("How's the weather outside?", memory=mem, backend="openai", api_key="test-key")
+    reply = chat_response(
+        "How's the weather outside?", memory=mem, backend="openai", api_key="test-key"
+    )
     assert reply == "It is sunny and 22 degrees."
     assert len(mem.history) == 1
     assert mem.history[0] == ("How's the weather outside?", "It is sunny and 22 degrees.")
 
+
 def test_chat_response_local_mock(monkeypatch):
     mock_pipe = MagicMock()
-    mock_pipe.return_value = [{'generated_text': 'I am your local assistant.'}]
+    mock_pipe.return_value = [{"generated_text": "I am your local assistant."}]
 
     with patch("chat_model._load_chat_pipeline", return_value=mock_pipe):
         mem = SessionMemory()

@@ -3,7 +3,7 @@
     "name": "dark_frame",
     "type": "frame_quality",
     "brightness": 5,
-    "blur_variance": 100.0,
+    "blur_variance": 0,
     "expected_ok": false,
     "expected_substring": "too dark"
   },

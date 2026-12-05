@@ -1,14 +1,14 @@
 import os
-import json
 from dataclasses import dataclass, field
-from typing import List, Tuple, Optional
 from functools import lru_cache
+
 from config import Settings
+
 
 @dataclass
 class SessionMemory:
-    last_scene_summary: Optional[str] = None
-    history: List[Tuple[str, str]] = field(default_factory=list)
+    last_scene_summary: str | None = None
+    history: list[tuple[str, str]] = field(default_factory=list)
 
     def add_turn(self, user_msg: str, assistant_msg: str):
         self.history.append((user_msg, assistant_msg))
@@ -18,21 +18,24 @@ class SessionMemory:
     def update_scene(self, summary: str):
         self.last_scene_summary = summary
 
+
 @lru_cache(maxsize=2)
 def _load_chat_pipeline(device: str = "auto"):
     import torch
     from transformers import pipeline
+
     if device == "cuda" or (device == "auto" and torch.cuda.is_available()):
         dev = 0
     else:
         dev = -1
     return pipeline("text2text-generation", model="google/flan-t5-base", device=dev)
 
+
 def chat_response(
     text: str,
-    memory: Optional[SessionMemory] = None,
+    memory: SessionMemory | None = None,
     backend: str = "auto",
-    api_key: Optional[str] = None
+    api_key: str | None = None,
 ) -> str:
     if not text or not text.strip():
         return "I'm here. How can I help you navigate or chat?"
@@ -61,15 +64,14 @@ def chat_response(
         resolved_key = api_key or os.getenv("GEMINI_API_KEY", "")
         try:
             from google import genai
+
             client = genai.Client(api_key=resolved_key if resolved_key else None)
-            resp = client.models.generate_content(
-                model="gemini-2.5-flash",
-                contents=[prompt_text]
-            )
+            resp = client.models.generate_content(model="gemini-2.5-flash", contents=[prompt_text])
             response_text = resp.text
         except Exception as e:
             try:
                 import google.generativeai as gai
+
                 if resolved_key:
                     gai.configure(api_key=resolved_key)
                 gmodel = gai.GenerativeModel("gemini-1.5-flash")
@@ -82,13 +84,17 @@ def chat_response(
         resolved_key = api_key or os.getenv("OPENAI_API_KEY", "")
         try:
             import openai
+
             client = openai.OpenAI(api_key=resolved_key if resolved_key else None)
             resp = client.chat.completions.create(
                 model="gpt-4o-mini",
                 messages=[
-                    {"role": "system", "content": "You are a helpful assistive AI companion for a blind person."},
-                    {"role": "user", "content": prompt_text}
-                ]
+                    {
+                        "role": "system",
+                        "content": "You are a helpful assistive AI companion for a blind person.",
+                    },
+                    {"role": "user", "content": prompt_text},
+                ],
             )
             response_text = resp.choices[0].message.content
         except Exception as e:
@@ -98,8 +104,8 @@ def chat_response(
         try:
             pipe = _load_chat_pipeline()
             res = pipe(prompt_text, max_length=128)
-            if isinstance(res, list) and len(res) > 0 and 'generated_text' in res[0]:
-                response_text = res[0]['generated_text']
+            if isinstance(res, list) and len(res) > 0 and "generated_text" in res[0]:
+                response_text = res[0]["generated_text"]
             else:
                 response_text = str(res)
         except Exception as e:

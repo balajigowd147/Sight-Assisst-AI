@@ -1,12 +1,13 @@
 import json
 from dataclasses import dataclass, field
-from typing import Literal, List
+from typing import Literal
+
 
 @dataclass
 class NavigationResponse:
     hazard_level: Literal["safe", "caution", "danger"] = "caution"
     guidance: str = "Please proceed with caution."
-    obstacles: List[str] = field(default_factory=list)
+    obstacles: list[str] = field(default_factory=list)
     confidence: Literal["high", "medium", "low"] = "medium"
 
     @classmethod
@@ -16,9 +17,9 @@ class NavigationResponse:
                 hazard_level="caution",
                 guidance="Please proceed with caution.",
                 obstacles=[],
-                confidence="low"
+                confidence="low",
             )
-        
+
         clean_raw = raw.strip()
         if clean_raw.startswith("```"):
             lines = clean_raw.splitlines()
@@ -32,7 +33,7 @@ class NavigationResponse:
             data = json.loads(clean_raw)
             if not isinstance(data, dict):
                 raise ValueError("JSON root is not an object")
-            
+
             hazard_level = data.get("hazard_level", "caution")
             if hazard_level not in ("safe", "caution", "danger"):
                 hazard_level = "caution"
@@ -55,14 +56,14 @@ class NavigationResponse:
                 hazard_level=hazard_level,
                 guidance=guidance,
                 obstacles=obstacles,
-                confidence=confidence
+                confidence=confidence,
             )
         except Exception:
             return cls(
                 hazard_level="caution",
                 guidance=raw.strip() if raw.strip() else "Please proceed with caution.",
                 obstacles=[],
-                confidence="low"
+                confidence="low",
             )
 
     def format_for_speech(self) -> str:

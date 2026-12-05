@@ -29,14 +29,17 @@
 # print(get_intent("What is infront of me?"))
 
 from functools import lru_cache
+
 import numpy as np
 
 try:
     from sentence_transformers import SentenceTransformer
     from sklearn.metrics.pairwise import cosine_similarity
+
     HAS_SKLEARN_ST = True
 except ImportError:
     HAS_SKLEARN_ST = False
+
 
 @lru_cache(maxsize=1)
 def _load_embedder():
@@ -47,39 +50,51 @@ def _load_embedder():
     except Exception:
         return None
 
+
 task_examples = {
     "navigation_check": [
         "can i walk now",
         "is it safe to move",
         "can i go forward",
-        "am i clear to step"
+        "am i clear to step",
     ],
     "scene_description": [
         "what is in front of me",
         "describe surroundings",
         "what do you see",
-        "what's around me"
+        "what's around me",
     ],
-    "chat": [
-        "tell me a joke",
-        "how are you",
-        "what is AI"
-    ]
+    "chat": ["tell me a joke", "how are you", "what is AI"],
 }
 
 EXIT_KEYWORDS = {"stop", "exit", "quit", "goodbye"}
+
 
 def _keyword_fallback(user_input: str):
     text_lower = user_input.strip().lower()
     if any(keyword in text_lower for keyword in EXIT_KEYWORDS):
         return "exit", 1.0
 
-    if any(w in text_lower for w in ["walk", "move", "forward", "step", "safe", "front", "surroundings", "see", "around"]):
+    if any(
+        w in text_lower
+        for w in [
+            "walk",
+            "move",
+            "forward",
+            "step",
+            "safe",
+            "front",
+            "surroundings",
+            "see",
+            "around",
+        ]
+    ):
         if any(w in text_lower for w in ["walk", "move", "forward", "step", "safe"]):
             return "navigation_check", 0.8
         else:
             return "scene_description", 0.8
     return "chat", 0.5
+
 
 def detect_task(user_input: str, use_embeddings: bool = True):
     if not user_input:
@@ -119,8 +134,9 @@ def detect_task(user_input: str, use_embeddings: bool = True):
     except Exception:
         return _keyword_fallback(user_input)
 
+
 def get_intent(user_input: str, use_embeddings: bool = True):
-    task, score = detect_task(user_input, use_embeddings=use_embeddings)
+    task, _score = detect_task(user_input, use_embeddings=use_embeddings)
 
     if task == "exit":
         return "exit"
@@ -128,6 +144,6 @@ def get_intent(user_input: str, use_embeddings: bool = True):
         return "vision"
     else:
         return "chat"
-    
+
 
 # print(get_intent("is there any obstacle infront of me??"))

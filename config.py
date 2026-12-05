@@ -4,16 +4,20 @@ from typing import Literal
 
 try:
     from dotenv import load_dotenv
+
     load_dotenv()
 except ImportError:
     pass
+
 
 @dataclass
 class Settings:
     backend: Literal["gemini", "openai", "local"] = field(
         default_factory=lambda: os.getenv(
             "SIGHT_ASSIST_BACKEND",
-            "gemini" if os.getenv("GEMINI_API_KEY") else ("openai" if os.getenv("OPENAI_API_KEY") else "local")
+            "gemini"
+            if os.getenv("GEMINI_API_KEY")
+            else ("openai" if os.getenv("OPENAI_API_KEY") else "local"),
         )
     )
     gemini_api_key: str = field(default_factory=lambda: os.getenv("GEMINI_API_KEY", ""))

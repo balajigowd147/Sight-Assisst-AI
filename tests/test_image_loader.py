@@ -1,7 +1,9 @@
-import pytest
 import numpy as np
+import pytest
 from PIL import Image
-from image_loader import to_pil_image, assess_frame_quality, capture_image
+
+from image_loader import assess_frame_quality, to_pil_image
+
 
 def test_to_pil_image_bgr_to_rgb():
     # Create a 10x10 numpy array with blue=255 in BGR format
@@ -16,19 +18,23 @@ def test_to_pil_image_bgr_to_rgb():
     rgb_pixel = pil_img.getpixel((0, 0))
     assert rgb_pixel == (0, 0, 255)
 
+
 def test_to_pil_image_pil_input():
     img = Image.new("RGBA", (10, 10), color=(255, 0, 0, 255))
     pil_img = to_pil_image(img)
     assert pil_img.mode == "RGB"
 
+
 def test_to_pil_image_invalid_type():
     with pytest.raises(TypeError):
         to_pil_image("not-an-image")
+
 
 def test_assess_frame_quality_none():
     ok, msg = assess_frame_quality(None)
     assert ok is False
     assert "None" in msg or "missing" in msg
+
 
 def test_assess_frame_quality_dark():
     dark_img = np.zeros((100, 100, 3), dtype=np.uint8)
@@ -36,11 +42,13 @@ def test_assess_frame_quality_dark():
     assert ok is False
     assert "dark" in msg.lower()
 
+
 def test_assess_frame_quality_blurry():
     flat_img = np.full((100, 100, 3), 128, dtype=np.uint8)
     ok, msg = assess_frame_quality(flat_img, min_brightness=20.0, min_blur_variance=25.0)
     assert ok is False
     assert "blurry" in msg.lower()
+
 
 def test_assess_frame_quality_sharp():
     rng = np.random.default_rng(42)

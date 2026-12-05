@@ -30,14 +30,14 @@ import speech_recognition as sr
 #         except sr.RequestError:
 #             print("API error")
 #             return ""
-        
+
 
 # if __name__ == "__main__":
 #     while True:
 #         user_text = listen()
 
 #         if user_text:
-import speech_recognition as sr
+
 
 def contains_wake_word(text: str, wake_words=("hey assistant", "assistant")) -> bool:
     if not text:
@@ -46,6 +46,7 @@ def contains_wake_word(text: str, wake_words=("hey assistant", "assistant")) -> 
     if not normalized:
         return False
     return any(word in normalized for word in wake_words)
+
 
 def listen_wake_up() -> bool:
     try:
@@ -62,6 +63,7 @@ def listen_wake_up() -> bool:
     except (sr.WaitTimeoutError, sr.UnknownValueError, sr.RequestError, OSError, AttributeError):
         return False
 
+
 def listen_command() -> str:
     try:
         recognizer = sr.Recognizer()
@@ -75,8 +77,10 @@ def listen_command() -> str:
 
     except (sr.WaitTimeoutError, sr.UnknownValueError, sr.RequestError, OSError, AttributeError):
         return ""
+
+
 # while True:
 #     if listen_wake_up():
 #         while True:
 #             command = listen_command()
-#             print("Final:", command)    
+#             print("Final:", command)

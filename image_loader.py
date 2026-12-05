@@ -2,6 +2,7 @@ import cv2
 import numpy as np
 from PIL import Image
 
+
 def to_pil_image(image) -> Image.Image:
     if isinstance(image, Image.Image):
         return image.convert("RGB")
@@ -20,6 +21,7 @@ def to_pil_image(image) -> Image.Image:
     else:
         raise TypeError(f"Unsupported image type: {type(image)}")
 
+
 def capture_image(camera_index: int = 0):
     cap = cv2.VideoCapture(camera_index)
     try:
@@ -36,10 +38,13 @@ def capture_image(camera_index: int = 0):
     finally:
         cap.release()
 
-def assess_frame_quality(image, min_brightness: float = 20.0, min_blur_variance: float = 25.0) -> tuple[bool, str]:
+
+def assess_frame_quality(
+    image, min_brightness: float = 20.0, min_blur_variance: float = 25.0
+) -> tuple[bool, str]:
     if image is None:
         return False, "Image is missing or None."
-    
+
     if isinstance(image, Image.Image):
         img_np = np.array(image.convert("RGB"))
         gray = cv2.cvtColor(img_np, cv2.COLOR_RGB2GRAY)

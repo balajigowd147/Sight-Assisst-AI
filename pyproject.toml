@@ -5,3 +5,10 @@ pythonpath = ["."]
 [tool.ruff]
 target-version = "py311"
 line-length = 100
+
+[tool.ruff.lint]
+select = ["E", "F", "I", "W", "UP"]
+ignore = ["N999", "BLE001", "TRY004", "E501"]
+
+[tool.ruff.lint.per-file-ignores]
+"evals/run_evals.py" = ["E402"]

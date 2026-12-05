@@ -1,35 +1,49 @@
-import sys
 import argparse
-from typing import Optional, Tuple
+import sys
+
 from PIL import Image
 
-from config import Settings
-from schemas import NavigationResponse
-from image_loader import capture_image, assess_frame_quality, to_pil_image
-from Text_Generation.Text_Generation import analyze_scene
 from chat_model import SessionMemory, chat_response
+from config import Settings
+from image_loader import assess_frame_quality, capture_image
+from intent_detection import EXIT_KEYWORDS, get_intent
+from Text_Generation.Text_Generation import analyze_scene
 from Vocals_Generation.speech import speak
 from Voice_recorder import listen_command, listen_wake_up
-from intent_detection import get_intent, EXIT_KEYWORDS
+
 
 def parse_args(argv=None):
     parser = argparse.ArgumentParser(description="Sight Assist - Blind Navigation Assistant")
-    parser.add_argument("--image", type=str, default=None, help="Path to a static image file for testing")
-    parser.add_argument("--prompt", type=str, default=None, help="Prompt question for the assistant")
-    parser.add_argument("--backend", choices=["auto", "gemini", "openai", "local"], default="auto", help="Inference backend")
-    parser.add_argument("--tts", choices=["edge", "pyttsx3", "none"], default="edge", help="TTS synthesis engine")
-    parser.add_argument("--no-tts", action="store_true", help="Disable audio synthesis (print to console only)")
+    parser.add_argument(
+        "--image", type=str, default=None, help="Path to a static image file for testing"
+    )
+    parser.add_argument(
+        "--prompt", type=str, default=None, help="Prompt question for the assistant"
+    )
+    parser.add_argument(
+        "--backend",
+        choices=["auto", "gemini", "openai", "local"],
+        default="auto",
+        help="Inference backend",
+    )
+    parser.add_argument(
+        "--tts", choices=["edge", "pyttsx3", "none"], default="edge", help="TTS synthesis engine"
+    )
+    parser.add_argument(
+        "--no-tts", action="store_true", help="Disable audio synthesis (print to console only)"
+    )
     return parser.parse_args(argv)
+
 
 def handle_user_turn(
     text: str,
     img=None,
-    memory: Optional[SessionMemory] = None,
-    settings: Optional[Settings] = None,
+    memory: SessionMemory | None = None,
+    settings: Settings | None = None,
     tts_enabled: bool = True,
     tts_mode: str = "edge",
-    backend: str = "auto"
-) -> Tuple[str, str]:
+    backend: str = "auto",
+) -> tuple[str, str]:
     if settings is None:
         settings = Settings()
 
@@ -53,7 +67,7 @@ def handle_user_turn(
         ok, quality_msg = assess_frame_quality(
             img,
             min_brightness=settings.min_brightness,
-            min_blur_variance=settings.min_blur_variance
+            min_blur_variance=settings.min_blur_variance,
         )
         if not ok:
             speak(quality_msg, enabled=tts_enabled, tts_mode=tts_mode)
@@ -72,6 +86,7 @@ def handle_user_turn(
         reply = chat_response(user_text, memory=memory, backend=backend)
         speak(reply, enabled=tts_enabled, tts_mode=tts_mode)
         return "chat", reply
+
 
 def main(argv=None):
     args = parse_args(argv)
@@ -97,7 +112,7 @@ def main(argv=None):
             settings=settings,
             tts_enabled=tts_enabled,
             tts_mode=tts_mode,
-            backend=backend
+            backend=backend,
         )
         print(f"[{intent.upper()}]: {reply}")
         return 0
@@ -123,11 +138,12 @@ def main(argv=None):
                     settings=settings,
                     tts_enabled=tts_enabled,
                     tts_mode=tts_mode,
-                    backend=backend
+                    backend=backend,
                 )
 
                 if intent == "exit":
                     break
+
 
 if __name__ == "__main__":
     sys.exit(main())
