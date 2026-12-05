@@ -28,14 +28,24 @@
 
 # print(get_intent("What is infront of me?"))
 
-
-
-
-from sentence_transformers import SentenceTransformer
-from sklearn.metrics.pairwise import cosine_similarity
+from functools import lru_cache
 import numpy as np
 
-model = SentenceTransformer("all-MiniLM-L6-v2")
+try:
+    from sentence_transformers import SentenceTransformer
+    from sklearn.metrics.pairwise import cosine_similarity
+    HAS_SKLEARN_ST = True
+except ImportError:
+    HAS_SKLEARN_ST = False
+
+@lru_cache(maxsize=1)
+def _load_embedder():
+    if not HAS_SKLEARN_ST:
+        return None
+    try:
+        return SentenceTransformer("all-MiniLM-L6-v2")
+    except Exception:
+        return None
 
 task_examples = {
     "navigation_check": [
@@ -57,33 +67,64 @@ task_examples = {
     ]
 }
 
+EXIT_KEYWORDS = {"stop", "exit", "quit", "goodbye"}
 
-task_embeddings = {}
+def _keyword_fallback(user_input: str):
+    text_lower = user_input.strip().lower()
+    if any(keyword in text_lower for keyword in EXIT_KEYWORDS):
+        return "exit", 1.0
 
-for task , example in task_examples.items():
-    task_embeddings[task] = model.encode(example)
+    if any(w in text_lower for w in ["walk", "move", "forward", "step", "safe", "front", "surroundings", "see", "around"]):
+        if any(w in text_lower for w in ["walk", "move", "forward", "step", "safe"]):
+            return "navigation_check", 0.8
+        else:
+            return "scene_description", 0.8
+    return "chat", 0.5
 
+def detect_task(user_input: str, use_embeddings: bool = True):
+    if not user_input:
+        return "chat", 0.0
 
-def detect_task(user_input):
-    user_emb = model.encode([user_input])
+    text_lower = user_input.strip().lower()
+    if any(keyword in text_lower for keyword in EXIT_KEYWORDS):
+        return "exit", 1.0
 
-    best_task = "chat"
-    best_score = -1
+    if not use_embeddings:
+        return _keyword_fallback(user_input)
 
-    for task, embeddings in task_embeddings.items():
-        scores = cosine_similarity(user_emb, embeddings)
-        score = np.max(scores)
+    embedder = _load_embedder()
+    if embedder is None or not HAS_SKLEARN_ST:
+        return _keyword_fallback(user_input)
 
-        if score > best_score:
-            best_score = score
-            best_task = task
+    try:
+        task_embeddings = getattr(detect_task, "_task_embeddings", None)
+        if task_embeddings is None:
+            task_embeddings = {}
+            for task, examples in task_examples.items():
+                task_embeddings[task] = embedder.encode(examples)
+            detect_task._task_embeddings = task_embeddings
 
-    return best_task, best_score
+        user_emb = embedder.encode([user_input])
+        best_task = "chat"
+        best_score = -1.0
 
-def get_intent(user_input):
-    task, score = detect_task(user_input)
+        for task, embeddings in task_embeddings.items():
+            scores = cosine_similarity(user_emb, embeddings)
+            score = float(np.max(scores))
+            if score > best_score:
+                best_score = score
+                best_task = task
 
-    if task in ["navigation_check", "scene_description"]:
+        return best_task, best_score
+    except Exception:
+        return _keyword_fallback(user_input)
+
+def get_intent(user_input: str, use_embeddings: bool = True):
+    task, score = detect_task(user_input, use_embeddings=use_embeddings)
+
+    if task == "exit":
+        return "exit"
+    elif task in ["navigation_check", "scene_description"]:
         return "vision"
     else:
         return "chat"

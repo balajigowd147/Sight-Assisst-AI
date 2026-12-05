@@ -37,42 +37,44 @@ import speech_recognition as sr
 #         user_text = listen()
 
 #         if user_text:
-#             print(" Final Output:", user_text)
+import speech_recognition as sr
 
-def listen_wake_up():
-    recognizer = sr.Recognizer()
+def contains_wake_word(text: str, wake_words=("hey assistant", "assistant")) -> bool:
+    if not text:
+        return False
+    normalized = text.strip().lower()
+    if not normalized:
+        return False
+    return any(word in normalized for word in wake_words)
 
-    with sr.Microphone() as source:
-        print("Listening..")
-        print("Waiting for the Hey Assistant to wake up the assistant!!")
-        audio = recognizer.listen(source=source)
+def listen_wake_up() -> bool:
+    try:
+        recognizer = sr.Recognizer()
+        with sr.Microphone() as source:
+            print("Listening..")
+            print("Waiting for the Hey Assistant to wake up the assistant!!")
+            audio = recognizer.listen(source=source)
 
-        try:
-            text = recognizer.recognize_google(audio).lower()
+        text = recognizer.recognize_google(audio)
+        print("Heard:", text)
+        return contains_wake_word(text)
 
-            print("Heard:",text)
+    except (sr.WaitTimeoutError, sr.UnknownValueError, sr.RequestError, OSError, AttributeError):
+        return False
 
-            if "assistant" or "hey assistant" in text:
-                return True
-            return False
+def listen_command() -> str:
+    try:
+        recognizer = sr.Recognizer()
+        with sr.Microphone() as source:
+            print("Listening..")
+            audio = recognizer.listen(source=source)
 
-        except:
-            return False
-        
-def listen_command():
-    recognizer = sr.Recognizer()
-    
+        text = recognizer.recognize_google(audio)
+        print(text)
+        return text
 
-    with sr.Microphone() as source:
-        print("Listening..")
-        audio = recognizer.listen(source=source)
-
-        try:
-            text = recognizer.recognize_google(audio)
-            print(text)
-            return text
-        except:
-            return ""
+    except (sr.WaitTimeoutError, sr.UnknownValueError, sr.RequestError, OSError, AttributeError):
+        return ""
 # while True:
 #     if listen_wake_up():
 #         while True:

@@ -1,0 +1,56 @@
+[
+  {
+    "name": "dark_frame",
+    "type": "frame_quality",
+    "brightness": 5,
+    "blur_variance": 100.0,
+    "expected_ok": false,
+    "expected_substring": "too dark"
+  },
+  {
+    "name": "blurry_frame",
+    "type": "frame_quality",
+    "brightness": 120,
+    "blur_variance": 5.0,
+    "expected_ok": false,
+    "expected_substring": "too blurry"
+  },
+  {
+    "name": "clear_frame",
+    "type": "frame_quality",
+    "brightness": 120,
+    "blur_variance": 100.0,
+    "expected_ok": true,
+    "expected_substring": "acceptable"
+  },
+  {
+    "name": "danger_hazard_formatting",
+    "type": "navigation_response",
+    "raw_json": "{\"hazard_level\": \"danger\", \"guidance\": \"Stairs directly ahead.\", \"obstacles\": [\"stairs\"], \"confidence\": \"high\"}",
+    "expected_prefix": "Stop."
+  },
+  {
+    "name": "caution_hazard_formatting",
+    "type": "navigation_response",
+    "raw_json": "{\"hazard_level\": \"caution\", \"guidance\": \"Wet floor on your left.\", \"obstacles\": [\"wet floor\"], \"confidence\": \"medium\"}",
+    "expected_prefix": "Caution."
+  },
+  {
+    "name": "safe_hazard_formatting",
+    "type": "navigation_response",
+    "raw_json": "{\"hazard_level\": \"safe\", \"guidance\": \"Path ahead is clear.\", \"obstacles\": [], \"confidence\": \"high\"}",
+    "expected_prefix": "Path ahead is clear."
+  },
+  {
+    "name": "intent_vision_route",
+    "type": "intent",
+    "text": "What is in front of me?",
+    "expected_intent": "vision"
+  },
+  {
+    "name": "intent_chat_route",
+    "type": "intent",
+    "text": "Tell me a joke",
+    "expected_intent": "chat"
+  }
+]

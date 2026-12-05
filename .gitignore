@@ -1,0 +1,10 @@
+__pycache__/
+*.pyc
+*.mp3
+*.wav
+*.jpg
+*.jpeg
+.env
+.vscode
+.pytest_cache
+
