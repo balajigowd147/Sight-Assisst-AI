@@ -68,13 +68,13 @@ class NavigationResponse:
 
     def format_for_speech(self) -> str:
         text = self.guidance.strip()
+        already_prefixed = text.lower().startswith(("stop", "caution"))
         if self.hazard_level == "danger":
-            if not text.lower().startswith("stop"):
+            if not already_prefixed:
                 return f"Stop. {text}"
             return text
-        elif self.hazard_level == "caution":
-            if not text.lower().startswith("caution"):
+        if self.hazard_level == "caution":
+            if not already_prefixed:
                 return f"Caution. {text}"
             return text
-        else:
-            return text
+        return text

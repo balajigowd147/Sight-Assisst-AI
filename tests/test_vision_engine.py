@@ -64,6 +64,8 @@ def test_analyze_scene_openai_backend(monkeypatch):
 
 
 def test_analyze_scene_nvidia_mock(monkeypatch):
+    monkeypatch.delenv("NVIDIA_VISION_MODEL", raising=False)
+    monkeypatch.delenv("NVIDIA_BASE_URL", raising=False)
     mock_message = MagicMock()
     mock_message.content = (
         '{"hazard_level": "danger", "guidance": "Stairs directly ahead.", '

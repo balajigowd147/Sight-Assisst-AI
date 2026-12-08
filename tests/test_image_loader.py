@@ -1,8 +1,10 @@
+from unittest.mock import MagicMock, patch
+
 import numpy as np
 import pytest
 from PIL import Image
 
-from image_loader import assess_frame_quality, to_pil_image
+from image_loader import assess_frame_quality, capture_image, to_pil_image
 
 
 def test_to_pil_image_bgr_to_rgb():
@@ -56,3 +58,24 @@ def test_assess_frame_quality_sharp():
     ok, msg = assess_frame_quality(sharp_img, min_brightness=20.0, min_blur_variance=25.0)
     assert ok is True
     assert "acceptable" in msg.lower()
+
+
+def test_capture_image_discards_two_warmup_frames():
+    warmup_1 = np.zeros((10, 10, 3), dtype=np.uint8)
+    warmup_2 = np.ones((10, 10, 3), dtype=np.uint8)
+    final_frame = np.full((10, 10, 3), 200, dtype=np.uint8)
+
+    mock_cap = MagicMock()
+    mock_cap.isOpened.return_value = True
+    mock_cap.read.side_effect = [
+        (True, warmup_1),
+        (True, warmup_2),
+        (True, final_frame),
+    ]
+
+    with patch("image_loader.cv2.VideoCapture", return_value=mock_cap):
+        frame = capture_image(0)
+
+    assert mock_cap.read.call_count == 3
+    assert np.array_equal(frame, final_frame)
+    mock_cap.release.assert_called_once()

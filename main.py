@@ -1,12 +1,17 @@
+import os
+
+os.environ.setdefault("TF_ENABLE_ONEDNN_OPTS", "0")
+os.environ.setdefault("TF_CPP_MIN_LOG_LEVEL", "3")
+
 import argparse
 import sys
+import time
 
 from PIL import Image
 
-from chat_model import SessionMemory, chat_response
+from chat_model import SessionMemory, run_agent_turn
 from config import Settings
-from image_loader import assess_frame_quality, capture_image
-from intent_detection import EXIT_KEYWORDS, get_intent
+from image_loader import assess_frame_quality, capture_image, frames_differ
 from Text_Generation.Text_Generation import analyze_scene
 from Vocals_Generation.speech import speak
 from Voice_recorder import listen_command, listen_wake_up
@@ -32,6 +37,22 @@ def parse_args(argv=None):
     parser.add_argument(
         "--no-tts", action="store_true", help="Disable audio synthesis (print to console only)"
     )
+    parser.add_argument(
+        "--no-wake",
+        action="store_true",
+        help="Start listening immediately without waiting for wake-word",
+    )
+    parser.add_argument(
+        "--watch",
+        action="store_true",
+        help="Enable proactive continuous hazard monitoring mode",
+    )
+    parser.add_argument(
+        "--watch-interval",
+        type=float,
+        default=2.5,
+        help="Seconds between frame checks in --watch mode (default: 2.5)",
+    )
     return parser.parse_args(argv)
 
 
@@ -46,46 +67,137 @@ def handle_user_turn(
 ) -> tuple[str, str]:
     if settings is None:
         settings = Settings()
+    if memory is None:
+        memory = SessionMemory()
 
-    user_text = text.strip() if text else ""
-    text_lower = user_text.lower()
+    capture_fn = (lambda: img) if img is not None else capture_image
+    intent, reply = run_agent_turn(
+        text,
+        memory=memory,
+        capture_fn=capture_fn,
+        analyze_fn=analyze_scene,
+        backend=backend,
+        settings=settings,
+    )
+    speak(reply, enabled=tts_enabled, tts_mode=tts_mode)
+    return intent, reply
 
-    if any(k in text_lower for k in EXIT_KEYWORDS):
-        msg = "Assistant stopped. Goodbye!"
-        print(f"[Assistant]: {msg}")
-        speak(msg, enabled=tts_enabled, tts_mode=tts_mode)
-        return "exit", msg
 
-    intent = get_intent(user_text)
+def run_watch_loop(
+    settings: Settings | None = None,
+    backend: str = "auto",
+    tts_enabled: bool = True,
+    tts_mode: str = "edge",
+    interval: float = 2.5,
+    cooldown: float = 5.0,
+    max_iterations: int | None = None,
+) -> None:
+    """Proactively monitor camera frames and speak only on caution/danger hazards."""
+    if settings is None:
+        settings = Settings()
 
-    if intent == "vision":
-        if img is None:
-            msg = "Camera error. Cannot capture image."
-            speak(msg, enabled=tts_enabled, tts_mode=tts_mode)
-            return "vision", msg
+    prev_frame = None
+    last_alert_time: float | None = None
+    iterations = 0
 
-        ok, quality_msg = assess_frame_quality(
-            img,
-            min_brightness=settings.min_brightness,
-            min_blur_variance=settings.min_blur_variance,
-        )
-        if not ok:
-            speak(quality_msg, enabled=tts_enabled, tts_mode=tts_mode)
-            return "vision", quality_msg
+    print("Sight Assist watch mode active. Monitoring for hazards...")
+    while max_iterations is None or iterations < max_iterations:
+        iterations += 1
+        try:
+            frame = capture_image()
+            if frame is not None and frames_differ(prev_frame, frame):
+                prev_frame = frame
+                ok, _quality_msg = assess_frame_quality(
+                    frame,
+                    min_brightness=settings.min_brightness,
+                    min_blur_variance=settings.min_blur_variance,
+                )
+                if ok:
+                    nav_resp = analyze_scene(
+                        frame,
+                        user_question="Check for immediate navigation hazards ahead.",
+                        backend=backend,
+                    )
+                    if nav_resp.hazard_level in ("caution", "danger"):
+                        now = time.monotonic()
+                        if last_alert_time is None or (now - last_alert_time) >= cooldown:
+                            speak(
+                                nav_resp.format_for_speech(),
+                                enabled=tts_enabled,
+                                tts_mode=tts_mode,
+                            )
+                            last_alert_time = now
 
-        nav_resp = analyze_scene(img, user_question=user_text, backend=backend)
-        if memory is not None:
-            memory.update_scene(nav_resp.guidance)
-            memory.add_turn(user_text, nav_resp.guidance)
+            if max_iterations is None or iterations < max_iterations:
+                time.sleep(interval)
+        except KeyboardInterrupt:
+            break
 
-        spoken_reply = nav_resp.format_for_speech()
-        speak(spoken_reply, enabled=tts_enabled, tts_mode=tts_mode)
-        return "vision", spoken_reply
 
-    else:
-        reply = chat_response(user_text, memory=memory, backend=backend)
-        speak(reply, enabled=tts_enabled, tts_mode=tts_mode)
-        return "chat", reply
+def run_voice_loop(
+    memory: SessionMemory | None = None,
+    settings: Settings | None = None,
+    tts_enabled: bool = True,
+    tts_mode: str = "edge",
+    backend: str = "auto",
+    max_empty_commands: int = 3,
+    max_wake_cycles: int | None = None,
+    no_wake: bool = False,
+) -> None:
+    """Run the wake-word standby loop and continuous multi-turn voice session."""
+    if settings is None:
+        settings = Settings()
+    if memory is None:
+        memory = SessionMemory()
+
+    cycles = 0
+    while max_wake_cycles is None or cycles < max_wake_cycles:
+        cycles += 1
+        if no_wake and cycles == 1:
+            woke = True
+            print("Sight Assist is ready. Listening for command...")
+        else:
+            print("Sight Assist is ready. Waiting for wake-up command...")
+            try:
+                woke = listen_wake_up()
+            except KeyboardInterrupt:
+                break
+
+        if not woke:
+            continue
+
+        if not (no_wake and cycles == 1):
+            speak("Yes, I'm listening.", enabled=tts_enabled, tts_mode=tts_mode)
+        empty_timeouts = 0
+
+        while True:
+            try:
+                cmd = listen_command()
+            except KeyboardInterrupt:
+                return
+
+            if not cmd or not cmd.strip():
+                empty_timeouts += 1
+                if empty_timeouts >= max_empty_commands:
+                    print("No command detected. Returning to standby.")
+                    break
+                continue
+
+            empty_timeouts = 0
+            intent, _reply = handle_user_turn(
+                cmd,
+                memory=memory,
+                settings=settings,
+                tts_enabled=tts_enabled,
+                tts_mode=tts_mode,
+                backend=backend,
+            )
+
+            if intent == "exit":
+                cmd_lower = cmd.lower()
+                if "sleep" in cmd_lower:
+                    break
+                return
 
 
 def main(argv=None):
@@ -117,32 +229,25 @@ def main(argv=None):
         print(f"[{intent.upper()}]: {reply}")
         return 0
 
-    print("Sight Assist is ready. Waiting for wake-up command...")
-    while True:
-        if listen_wake_up():
-            speak("I am listening.", enabled=tts_enabled, tts_mode=tts_mode)
-            while True:
-                cmd = listen_command()
-                if not cmd:
-                    continue
+    if args.watch:
+        run_watch_loop(
+            settings=settings,
+            backend=backend,
+            tts_enabled=tts_enabled,
+            tts_mode=tts_mode,
+            interval=args.watch_interval,
+        )
+        return 0
 
-                img = None
-                intent_guess = get_intent(cmd)
-                if intent_guess == "vision":
-                    img = capture_image()
-
-                intent, reply = handle_user_turn(
-                    cmd,
-                    img=img,
-                    memory=memory,
-                    settings=settings,
-                    tts_enabled=tts_enabled,
-                    tts_mode=tts_mode,
-                    backend=backend,
-                )
-
-                if intent == "exit":
-                    break
+    run_voice_loop(
+        memory=memory,
+        settings=settings,
+        tts_enabled=tts_enabled,
+        tts_mode=tts_mode,
+        backend=backend,
+        no_wake=args.no_wake,
+    )
+    return 0
 
 
 if __name__ == "__main__":

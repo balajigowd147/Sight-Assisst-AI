@@ -50,23 +50,17 @@ def _speak_edge(text: str, voice: str = "en-US-AriaNeural") -> bool:
 
 
 def speak(text: str, enabled: bool = True, tts_mode: str = "edge") -> None:
+    print(f"[Assistant]: {text}")
     if not enabled or tts_mode == "none":
-        print(f"[Assistant]: {text}")
         return
 
     if tts_mode == "edge":
         success = _speak_edge(text)
         if not success:
             # Automatic fallback to pyttsx3
-            fallback_success = _speak_pyttsx3(text)
-            if not fallback_success:
-                print(f"[Assistant]: {text}")
+            _speak_pyttsx3(text)
         return
 
     if tts_mode == "pyttsx3":
-        success = _speak_pyttsx3(text)
-        if not success:
-            print(f"[Assistant]: {text}")
+        _speak_pyttsx3(text)
         return
-
-    print(f"[Assistant]: {text}")

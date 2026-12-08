@@ -69,8 +69,23 @@ def test_format_for_speech():
     resp_danger_prefixed = NavigationResponse(hazard_level="danger", guidance="Stop. Step back")
     assert resp_danger_prefixed.format_for_speech() == "Stop. Step back"
 
+    resp_danger_caution_prefixed = NavigationResponse(
+        hazard_level="danger", guidance="Caution, obstacle ahead"
+    )
+    assert resp_danger_caution_prefixed.format_for_speech() == "Caution, obstacle ahead"
+
     resp_caution = NavigationResponse(hazard_level="caution", guidance="Uneven pavement")
     assert resp_caution.format_for_speech() == "Caution. Uneven pavement"
+
+    resp_caution_prefixed = NavigationResponse(
+        hazard_level="caution", guidance="Caution: wet floor"
+    )
+    assert resp_caution_prefixed.format_for_speech() == "Caution: wet floor"
+
+    resp_caution_stop_prefixed = NavigationResponse(
+        hazard_level="caution", guidance="Stop! Low ceiling"
+    )
+    assert resp_caution_stop_prefixed.format_for_speech() == "Stop! Low ceiling"
 
     resp_safe = NavigationResponse(hazard_level="safe", guidance="Path is clear")
     assert resp_safe.format_for_speech() == "Path is clear"

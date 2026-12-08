@@ -1,149 +1,140 @@
-# from langchain_openai import ChatOpenAI
-# from pydantic import BaseModel
-# from typing import Literal
-# from dotenv import load_dotenv
+import re
 
-# load_dotenv()
+from config import Settings
 
-# class Intent(BaseModel):
-#     intent : Literal["vision","chat"]
+EXIT_KEYWORDS = {"stop", "exit", "quit", "goodbye", "sleep"}
 
+FOLLOWUP_CHAT_PHRASES = (
+    "which side",
+    "repeat",
+    "what did you say",
+    "tell me more",
+    "explain",
+)
 
-# llm = ChatOpenAI(model="gpt-4o-mini",temperature=0)
-# structured_llm = llm.with_structured_output(Intent)
-
-# def get_intent(text):
-#     prompt = f"""
-#     Classify the user input into:
-#     - vision (environment, objects, surroundings)
-#     - chat (general conversation)
-
-#     Input: {text}
-#     """
-
-#     result = structured_llm.invoke(prompt)
-
-#     return result.intent
-
-
-# print(get_intent("What is infront of me?"))
-
-from functools import lru_cache
-
-import numpy as np
-
-try:
-    from sentence_transformers import SentenceTransformer
-    from sklearn.metrics.pairwise import cosine_similarity
-
-    HAS_SKLEARN_ST = True
-except ImportError:
-    HAS_SKLEARN_ST = False
-
-
-@lru_cache(maxsize=1)
-def _load_embedder():
-    if not HAS_SKLEARN_ST:
-        return None
-    try:
-        return SentenceTransformer("all-MiniLM-L6-v2")
-    except Exception:
-        return None
-
-
-task_examples = {
-    "navigation_check": [
-        "can i walk now",
-        "is it safe to move",
-        "can i go forward",
-        "am i clear to step",
-    ],
-    "scene_description": [
-        "what is in front of me",
-        "describe surroundings",
-        "what do you see",
-        "what's around me",
-    ],
-    "chat": ["tell me a joke", "how are you", "what is AI"],
+NAVIGATION_KEYWORDS = {
+    "walk",
+    "move",
+    "forward",
+    "step",
+    "safe",
+    "clear",
+    "obstacle",
+    "obstacles",
+    "hazard",
+    "hazards",
+    "stairs",
+    "blocked",
+    "path",
+    "cross",
+    "crossing",
+    "navigate",
+    "navigation",
+    "curb",
+    "curbs",
+    "ahead",
 }
 
-EXIT_KEYWORDS = {"stop", "exit", "quit", "goodbye"}
+SCENE_KEYWORDS = {
+    "front",
+    "infront",
+    "surroundings",
+    "around",
+    "see",
+    "look",
+    "looking",
+    "describe",
+    "scene",
+    "read",
+    "reading",
+    "text",
+    "sign",
+    "label",
+    "menu",
+    "color",
+    "holding",
+    "camera",
+    "object",
+    "objects",
+    "room",
+    "door",
+    "window",
+}
+
+_VALID_LLM_TASKS = {"navigation_check", "scene_description", "chat"}
 
 
-def _keyword_fallback(user_input: str):
-    text_lower = user_input.strip().lower()
-    if any(keyword in text_lower for keyword in EXIT_KEYWORDS):
-        return "exit", 1.0
-
-    if any(
-        w in text_lower
-        for w in [
-            "walk",
-            "move",
-            "forward",
-            "step",
-            "safe",
-            "front",
-            "surroundings",
-            "see",
-            "around",
-        ]
-    ):
-        if any(w in text_lower for w in ["walk", "move", "forward", "step", "safe"]):
-            return "navigation_check", 0.8
-        else:
-            return "scene_description", 0.8
-    return "chat", 0.5
+def _matches_any(text_lower: str, phrases) -> bool:
+    return any(re.search(rf"\b{re.escape(p)}\b", text_lower) for p in phrases)
 
 
-def detect_task(user_input: str, use_embeddings: bool = True):
-    if not user_input:
+def _classify_with_llm(user_input: str, settings: Settings) -> tuple[str, float] | None:
+    try:
+        import openai
+
+        client = openai.OpenAI(
+            base_url=settings.nvidia_base_url,
+            api_key=settings.nvidia_api_key,
+        )
+        resp = client.chat.completions.create(
+            model="nvidia/nemotron-3.5-lightning-30b-a3b",
+            temperature=0,
+            max_tokens=16,
+            messages=[
+                {
+                    "role": "system",
+                    "content": (
+                        "Classify the user's request for a blind-assistance wearable into "
+                        "exactly one label: navigation_check, scene_description, or chat. "
+                        "Reply with only the label name."
+                    ),
+                },
+                {"role": "user", "content": user_input},
+            ],
+        )
+        raw = (resp.choices[0].message.content or "").strip().lower()
+        for label in ("navigation_check", "scene_description", "chat"):
+            if label in raw:
+                return label, 0.8
+    except Exception:
+        return None
+    return None
+
+
+def detect_task(user_input: str, use_llm: bool = True) -> tuple[str, float]:
+    """Classify user input into an assistant task and confidence score."""
+    if not user_input or not user_input.strip():
         return "chat", 0.0
 
     text_lower = user_input.strip().lower()
-    if any(keyword in text_lower for keyword in EXIT_KEYWORDS):
+
+    if _matches_any(text_lower, EXIT_KEYWORDS):
         return "exit", 1.0
 
-    if not use_embeddings:
-        return _keyword_fallback(user_input)
+    if _matches_any(text_lower, FOLLOWUP_CHAT_PHRASES):
+        return "chat", 0.9
 
-    embedder = _load_embedder()
-    if embedder is None or not HAS_SKLEARN_ST:
-        return _keyword_fallback(user_input)
+    if _matches_any(text_lower, NAVIGATION_KEYWORDS):
+        return "navigation_check", 0.85
 
-    try:
-        task_embeddings = getattr(detect_task, "_task_embeddings", None)
-        if task_embeddings is None:
-            task_embeddings = {}
-            for task, examples in task_examples.items():
-                task_embeddings[task] = embedder.encode(examples)
-            detect_task._task_embeddings = task_embeddings
+    if _matches_any(text_lower, SCENE_KEYWORDS):
+        return "scene_description", 0.85
 
-        user_emb = embedder.encode([user_input])
-        best_task = "chat"
-        best_score = -1.0
+    if use_llm:
+        settings = Settings()
+        if settings.nvidia_api_key:
+            llm_result = _classify_with_llm(user_input, settings)
+            if llm_result is not None and llm_result[0] in _VALID_LLM_TASKS:
+                return llm_result
 
-        for task, embeddings in task_embeddings.items():
-            scores = cosine_similarity(user_emb, embeddings)
-            score = float(np.max(scores))
-            if score > best_score:
-                best_score = score
-                best_task = task
-
-        return best_task, best_score
-    except Exception:
-        return _keyword_fallback(user_input)
+    return "chat", 0.5
 
 
-def get_intent(user_input: str, use_embeddings: bool = True):
-    task, _score = detect_task(user_input, use_embeddings=use_embeddings)
-
+def get_intent(user_input: str, use_llm: bool = True) -> str:
+    """Map detected task to a high-level route: 'exit', 'vision', or 'chat'."""
+    task, _score = detect_task(user_input, use_llm=use_llm)
     if task == "exit":
         return "exit"
-    elif task in ["navigation_check", "scene_description"]:
+    if task in ("navigation_check", "scene_description"):
         return "vision"
-    else:
-        return "chat"
-
-
-# print(get_intent("is there any obstacle infront of me??"))
+    return "chat"
